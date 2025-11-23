@@ -120,6 +120,9 @@ public sealed class SupervisorJob
         }
     }
 
+    /// <summary>
+    /// Cancels all supervised tasks.
+    /// </summary>
     public Task CancelAll()
     {
         lock (_children)

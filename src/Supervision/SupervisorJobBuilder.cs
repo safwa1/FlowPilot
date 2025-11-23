@@ -7,9 +7,21 @@ namespace FlowPilot.Supervision;
 /// </summary>
 public abstract class SupervisorJobBuilder
 {
+    /// <summary>
+    /// The supervision strategy to apply to child tasks.
+    /// </summary>
     protected SupervisionStrategy Strategy = SupervisionStrategy.RestartFailed;
+    /// <summary>
+    /// Maximum retry attempts when using <see cref="SupervisionStrategy.RestartFailed" />.
+    /// </summary>
     protected int MaxRetries = 3;
+    /// <summary>
+    /// Delay between restart attempts.
+    /// </summary>
     protected TimeSpan RetryDelay = TimeSpan.FromSeconds(1);
+    /// <summary>
+    /// Tasks to be supervised.
+    /// </summary>
     protected readonly List<FlowTask> Tasks = new();
 
     /// <summary>
