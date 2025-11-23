@@ -11,7 +11,7 @@
         <Version>1.0.0</Version>
         <Title>FlowPilot</Title>
         <Authors>Safwan Abdulghani</Authors>
-        <Description>A powerful C# task scheduling and supervision framework with event-driven state machines, priority-based task queues, and comprehensive job orchestration capabilities.</Description>
+        <Description>Human-friendly orchestration for background work: cooperative pause/resume/cancel, priorities, dependencies, scheduling (with repeat), progress, and supervision all in a small .NET 8+ library.</Description>
         <PackageProjectUrl>https://github.com/safwa1/FlowPilot</PackageProjectUrl>
         <RepositoryUrl>https://github.com/safwa1/FlowPilot</RepositoryUrl>
         <RepositoryType>git</RepositoryType>
@@ -20,5 +20,9 @@
         <GenerateDocumentationFile>true</GenerateDocumentationFile>
         <PublishRepositoryUrl>true</PublishRepositoryUrl>
     </PropertyGroup>
+    
+    <ItemGroup>
+        <None Include="..\README.md" Pack="true" PackagePath="\" />
+    </ItemGroup>
 
 </Project>

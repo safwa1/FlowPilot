@@ -1,23 +1,26 @@
-# FlowPilot (Managed Tasks)
+# FlowPilot
 
-Human-friendly orchestration for background tasks: cooperative pause/resume/cancel, priorities, dependencies, scheduling (with repeat), progress, and supervision — all in a small net8.0 library.
+Human-friendly orchestration for background work: cooperative pause/resume/cancel, priorities, dependencies, scheduling (with repeat), progress, and supervision all in a small .NET 8+ library.
 
-## Highlights
+## Why FlowPilot?
 - Cooperative tasks: each `FlowTask` receives `(CancellationToken ct, Func<Task> wait)` to pause/resume cleanly.
-- Orchestration: priorities, dependencies, scheduling, optional repeating, and a singleton manager (`FlowTaskManager.Shared`).
-- Observability: per-task and global events (`TaskStateChangedEvent`/`TaskStateTransitionEvent`), progress reporting, timing, and snapshots.
+- Orchestration primitives: priorities, dependencies, scheduling, optional repeating, and a singleton manager (`FlowTaskManager.Shared`).
+- Observability: per-task and global events (`TaskStateChangedEvent` / `TaskStateTransitionEvent`), progress reporting, timing, and snapshots.
 - Reliability: supervisor jobs with restart/stop/ignore strategies and retry limits.
 - Persistence-friendly: `TaskSnapshot` captures state/priority/progress for storage.
 
-## When to use
-- Fire-and-forget background work you need to pause/resume/cancel later.
-- Pipelines with dependencies (run B after A).
-- Scheduled or repeating jobs (pollers, maintenance tasks).
-- Centralized progress/state reporting for UI or logging.
+## Requirements
+- .NET 8.0+ (targets net8.0, net9.0, net10.0).
+
+## Install
+```bash
+dotnet add package FlowPilot
+```
 
 ## Quick start
 ```csharp
 using FlowPilot;
+using FlowPilot.Tasks;
 
 var download = FlowTask.NewTask("Download", async (ct, wait) =>
 {
@@ -41,12 +44,11 @@ var process = FlowTask.NewTask("Process", async (ct, wait) =>
 .Managed()
 .After(download); // run after Download completes
 
-FlowTask.NewTask("FreeTask", async (ct, wait) =>
+FlowTask.NewTask("Cleanup", async (ct, wait) =>
 {
     await wait();
-    Console.WriteLine("FreeTask");
-    await Task.Delay(1000, ct);
-    Console.WriteLine("FreeTask Finished");
+    await Task.Delay(250, ct);
+    Console.WriteLine("Cleanup done.");
 })
 .WithPriority(TaskPriority.Low)
 .After(process)
@@ -65,11 +67,11 @@ await FlowTaskManager.Shared.ResumeAllAsync();
 await FlowTaskManager.Shared.CancelAsync("Download");
 ```
 
-Progress binding:
+### Progress binding
 ```csharp
 var export = FlowTask.NewTask("Export", async (ct, wait) =>
 {
-    var progress = (IProgress<double>)FlowTaskManager.Shared.Get("Export")!;
+    var progress = (IProgress<double>)export;
     for (int i = 0; i <= 100; i += 5)
     {
         await wait();
@@ -89,7 +91,7 @@ FlowTaskManager.Shared.TaskChanged += e =>
 
 ## Supervision (restarts, retries)
 ```csharp
-using FlowPilot;
+using FlowPilot.Supervision;
 
 var job = DefaultSupervisorJobBuilder.Create()
     .RestartFailed(maxRetries: 3, retryDelay: TimeSpan.FromSeconds(2))
@@ -117,6 +119,8 @@ Strategies (`SupervisionStrategy`):
 - `FlowTaskManager.Shared`: `RunAllAsync()`, `PauseAllAsync()`, `ResumeAllAsync()`, `CancelAllAsync()`, `CancelAsync(name)`, `TaskChanged` event, `WithAutoCleanup(bool)`
 
 ## Project layout
-- `Tasks/` task types and manager
-- `Events/` task events and transitions
-- `Supervision/` supervisor job, builder, strategies
+- `src/` library source
+  - `Tasks/` task types and manager
+  - `Events/` task events and transitions
+  - `Supervision/` supervisor job, builder, strategies
+- `tests/` xUnit test suite (`dotnet test`)
