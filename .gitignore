@@ -3,3 +3,9 @@
 
 **/bin/
 **/obj/
+
+## NuGet
+*.nupkg
+packages/
+
+*.bat
