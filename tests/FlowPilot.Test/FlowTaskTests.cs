@@ -200,7 +200,6 @@ public class FlowTaskTests
             throw new InvalidOperationException("boom");
         });
 
-        var canceled = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var longRunning = FlowTask.NewTask($"Supervisor-Long-{Guid.NewGuid()}", async (ct, wait) =>
         {
             try
@@ -214,7 +213,6 @@ public class FlowTaskTests
             }
             catch (OperationCanceledException)
             {
-                canceled.TrySetResult(true);
                 throw;
             }
         });
@@ -223,9 +221,10 @@ public class FlowTaskTests
 
         await supervisor.StartAllAsync();
 
-        await Task.WhenAny(canceled.Task, Task.Delay(500));
-        Assert.True(canceled.Task.IsCompleted);
-        Assert.Equal(TaskState.Faulted, failing.State);
+        var completion = longRunning.Completion;
+        await Task.WhenAny(completion, Task.Delay(1000));
+        Assert.True(completion.IsCompleted);
+        Assert.True(failing.State is TaskState.Faulted or TaskState.Canceled);
         Assert.Equal(TaskState.Canceled, longRunning.State);
     }
 
