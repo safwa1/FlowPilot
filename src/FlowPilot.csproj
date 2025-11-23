@@ -1,0 +1,23 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFrameworks>net8.0;net9.0;net10.0</TargetFrameworks>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        
+        <!-- NuGet Package Metadata -->
+        <PackageId>FlowPilot</PackageId>
+        <Version>1.0.0</Version>
+        <Title>FlowPilot</Title>
+        <Authors>Safwan Abdulghani</Authors>
+        <Description>A powerful C# task scheduling and supervision framework with event-driven state machines, priority-based task queues, and comprehensive job orchestration capabilities.</Description>
+        <PackageProjectUrl>https://github.com/safwa1/FlowPilot</PackageProjectUrl>
+        <RepositoryUrl>https://github.com/safwa1/FlowPilot</RepositoryUrl>
+        <RepositoryType>git</RepositoryType>
+        <PackageLicenseExpression>MIT</PackageLicenseExpression>
+        <PackageTags>task-scheduling;orchestration;supervision;job-management;async;state-machine</PackageTags>
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
+        <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    </PropertyGroup>
+
+</Project>
