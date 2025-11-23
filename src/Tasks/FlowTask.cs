@@ -4,6 +4,9 @@ using FlowPilot.Events;
 
 namespace FlowPilot.Tasks;
 
+/// <summary>
+/// Represents a cooperative background task with pause/resume/cancel, progress, scheduling, and dependency support.
+/// </summary>
 public sealed class FlowTask : IObservable<TaskStateChangedEvent>, IProgress<double>, IDisposable
 {
     private readonly Func<CancellationToken, Func<Task>, Task> _action;
@@ -35,11 +38,34 @@ public sealed class FlowTask : IObservable<TaskStateChangedEvent>, IProgress<dou
     private TaskCompletionSource<TaskSnapshot> _completionSource =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+    /// <summary>
+    /// Unique name identifying the task.
+    /// </summary>
     public string Name { get; }
+
+    /// <summary>
+    /// Scheduling priority used by managers or supervisors.
+    /// </summary>
     public TaskPriority Priority { get; private set; } = TaskPriority.Normal;
+
+    /// <summary>
+    /// Current lifecycle state.
+    /// </summary>
     public TaskState State { get; private set; } = TaskState.Created;
+
+    /// <summary>
+    /// Latest reported progress percentage (0-100).
+    /// </summary>
     public double Progress { get; private set; }
+
+    /// <summary>
+    /// Elapsed runtime for the current or last execution.
+    /// </summary>
     public TimeSpan? Duration { get; private set; }
+
+    /// <summary>
+    /// When the task instance was created.
+    /// </summary>
     public DateTime CreatedAt { get; } = DateTime.Now;
 
     /// <summary>
@@ -58,6 +84,11 @@ public sealed class FlowTask : IObservable<TaskStateChangedEvent>, IProgress<dou
     /// </summary>
     public event Action<TaskStateTransitionEvent>? StateTransitioned;
 
+    /// <summary>
+    /// Creates a new <see cref="FlowTask" />.
+    /// </summary>
+    /// <param name="name">Unique task name.</param>
+    /// <param name="action">User work delegate receiving cancellation and a cooperative pause handle.</param>
     public FlowTask(string name, Func<CancellationToken, Func<Task>, Task> action)
     {
         Name = name;
@@ -115,21 +146,43 @@ public sealed class FlowTask : IObservable<TaskStateChangedEvent>, IProgress<dou
         }
     }
 
+    /// <summary>
+    /// Factory helper for creating a new task.
+    /// </summary>
+    /// <param name="name">Unique task name.</param>
+    /// <param name="action">User work delegate.</param>
+    /// <returns>The configured <see cref="FlowTask" />.</returns>
     public static FlowTask NewTask(string name, Func<CancellationToken, Func<Task>, Task> action)
         => new(name, action);
 
+    /// <summary>
+    /// Sets the scheduling priority.
+    /// </summary>
+    /// <param name="priority">Desired priority.</param>
+    /// <returns>The current instance for chaining.</returns>
     public FlowTask WithPriority(TaskPriority priority)
     {
         Priority = priority;
         return this;
     }
 
+    /// <summary>
+    /// Registers dependencies that must complete before this task runs.
+    /// </summary>
+    /// <param name="dependencies">Tasks that should finish first.</param>
+    /// <returns>The current instance for chaining.</returns>
     public FlowTask After(params FlowTask[] dependencies)
     {
         _dependencies.AddRange(dependencies);
         return this;
     }
 
+    /// <summary>
+    /// Schedules execution after a delay and optionally repeats it.
+    /// </summary>
+    /// <param name="delay">Delay before starting and between repeats.</param>
+    /// <param name="repeat">Whether to repeat after each run.</param>
+    /// <returns>The current instance for chaining.</returns>
     public FlowTask Schedule(TimeSpan delay, bool repeat = false)
     {
         _delay = delay;
@@ -137,18 +190,30 @@ public sealed class FlowTask : IObservable<TaskStateChangedEvent>, IProgress<dou
         return this;
     }
 
+    /// <summary>
+    /// Registers the task with <see cref="FlowTaskManager.Shared" />.
+    /// </summary>
+    /// <returns>The current instance for chaining.</returns>
     public FlowTask Managed()
     {
         FlowTaskManager.AddTask(this);
         return this;
     }
 
+    /// <summary>
+    /// Attaches a handler to be invoked when the task faults.
+    /// </summary>
+    /// <param name="handler">Callback receiving the faulting exception.</param>
+    /// <returns>The current instance for chaining.</returns>
     public FlowTask OnFailed(Action<Exception> handler)
     {
         _onFailed = handler;
         return this;
     }
 
+    /// <summary>
+    /// Starts the task asynchronously, honoring dependencies, scheduling, pause, and cancellation requests.
+    /// </summary>
     public async Task StartAsync()
     {
         if (State is TaskState.Running or TaskState.Completed or TaskState.Canceled or TaskState.Faulted or TaskState.Paused) return;
@@ -255,6 +320,9 @@ public sealed class FlowTask : IObservable<TaskStateChangedEvent>, IProgress<dou
         }
     }
 
+    /// <summary>
+    /// Pauses execution cooperatively; the task will block at the next pause check.
+    /// </summary>
     public void Pause()
     {
         if (State != TaskState.Running) return;
@@ -262,6 +330,9 @@ public sealed class FlowTask : IObservable<TaskStateChangedEvent>, IProgress<dou
         SetState(TaskState.Paused);
     }
 
+    /// <summary>
+    /// Asynchronously pauses execution cooperatively.
+    /// </summary>
     public async Task PauseAsync()
     {
         if (State != TaskState.Running) return;
@@ -269,6 +340,9 @@ public sealed class FlowTask : IObservable<TaskStateChangedEvent>, IProgress<dou
         SetState(TaskState.Paused);
     }
 
+    /// <summary>
+    /// Resumes a paused task.
+    /// </summary>
     public void Resume()
     {
         if (State != TaskState.Paused) return;
@@ -276,6 +350,9 @@ public sealed class FlowTask : IObservable<TaskStateChangedEvent>, IProgress<dou
         SetState(TaskState.Running);
     }
 
+    /// <summary>
+    /// Requests cancellation and transitions to <see cref="TaskState.Canceled" />.
+    /// </summary>
     public void Cancel()
     {
         if (State is TaskState.Canceled or TaskState.Completed) return;
@@ -325,12 +402,21 @@ public sealed class FlowTask : IObservable<TaskStateChangedEvent>, IProgress<dou
         _notifyChannel.Writer.TryWrite(evt);
     }
 
+    /// <summary>
+    /// Reports progress (clamped to 0-100) and notifies observers.
+    /// </summary>
+    /// <param name="value">Progress percentage.</param>
     public void Report(double value)
     {
         Progress = Math.Clamp(value, 0, 100);
         Notify(State);
     }
 
+    /// <summary>
+    /// Subscribes an observer to receive state change events.
+    /// </summary>
+    /// <param name="observer">Observer to subscribe.</param>
+    /// <returns>An <see cref="IDisposable" /> that removes the subscription.</returns>
     public IDisposable Subscribe(IObserver<TaskStateChangedEvent> observer)
     {
 #if NET9_0_OR_GREATER
@@ -397,6 +483,9 @@ public sealed class FlowTask : IObservable<TaskStateChangedEvent>, IProgress<dou
         }
     }
 
+    /// <summary>
+    /// Resets the task to its initial state, ready to be started again.
+    /// </summary>
     public void Reset()
     {
         if (State == TaskState.Running)
@@ -414,8 +503,14 @@ public sealed class FlowTask : IObservable<TaskStateChangedEvent>, IProgress<dou
         SetState(TaskState.Created);
     }
 
+    /// <summary>
+    /// Creates a snapshot of the task's current state.
+    /// </summary>
     public TaskSnapshot ToSnapshot() => new(Name, State, Priority, CreatedAt, Duration, Progress);
 
+    /// <summary>
+    /// Disposes managed resources and unsubscribes observers.
+    /// </summary>
     public void Dispose()
     {
         if (_disposed) return;

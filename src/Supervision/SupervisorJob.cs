@@ -5,6 +5,9 @@ using FlowPilot.Tasks;
 
 namespace FlowPilot.Supervision;
 
+/// <summary>
+/// Coordinates a group of <see cref="FlowTask" /> instances using a supervision strategy (restart, stop, or ignore).
+/// </summary>
 public sealed class SupervisorJob
 {
     private readonly List<FlowTask> _children = [];
@@ -15,6 +18,13 @@ public sealed class SupervisorJob
     private readonly SemaphoreSlim _completionSemaphore = new(0);
     private int _runningTasks;
 
+    /// <summary>
+    /// Creates a supervisor for a set of child tasks.
+    /// </summary>
+    /// <param name="tasks">Tasks to supervise.</param>
+    /// <param name="strategy">Strategy to apply when a child fails.</param>
+    /// <param name="maxRetries">Maximum restart attempts when using <see cref="SupervisionStrategy.RestartFailed" />.</param>
+    /// <param name="retryDelay">Delay between restart attempts.</param>
     public SupervisorJob(
         IEnumerable<FlowTask> tasks,
         SupervisionStrategy strategy = SupervisionStrategy.RestartFailed,
@@ -30,6 +40,10 @@ public sealed class SupervisorJob
             Add(t);
     }
 
+    /// <summary>
+    /// Adds a child task to be supervised.
+    /// </summary>
+    /// <param name="task">Task to register.</param>
     public void Add(FlowTask task)
     {
         lock (_children) _children.Add(task);
@@ -117,6 +131,9 @@ public sealed class SupervisorJob
         return Task.CompletedTask;
     }
 
+    /// <summary>
+    /// Starts all supervised tasks and waits until all have completed, been canceled, or faulted.
+    /// </summary>
     public async Task StartAllAsync()
     {
         lock (_children)
@@ -146,5 +163,8 @@ public sealed class SupervisorJob
         await _completionSemaphore.WaitAsync();
     }
     
+    /// <summary>
+    /// Creates a default supervisor job builder.
+    /// </summary>
     public static DefaultSupervisorJobBuilder Builder => DefaultSupervisorJobBuilder.Create();
 }
